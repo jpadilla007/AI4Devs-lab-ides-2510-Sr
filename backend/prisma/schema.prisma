@@ -18,3 +18,131 @@ model User {
   email String  @unique
   name  String?
 }
+
+// Tablas mantenedoras
+model Institution {
+  id      Int      @id @default(autoincrement())
+  name    String
+  country String?
+  type    String?  // universidad, instituto, etc
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  educations Education[]
+}
+
+model Degree {
+  id      Int      @id @default(autoincrement())
+  name    String
+  level   String?  // bachiller, licenciatura, maestría, doctorado
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  educations Education[]
+}
+
+model FieldOfStudy {
+  id       Int      @id @default(autoincrement())
+  name     String
+  category String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  educations Education[]
+}
+
+model Company {
+  id       Int      @id @default(autoincrement())
+  name     String
+  industry String?
+  country  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  workExperiences WorkExperience[]
+}
+
+model Position {
+  id         Int      @id @default(autoincrement())
+  name       String
+  category   String?
+  department String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  workExperiences WorkExperience[]
+}
+
+model Country {
+  id      Int      @id @default(autoincrement())
+  name    String
+  code    String?  @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  cities  City[]
+}
+
+model City {
+  id        Int      @id @default(autoincrement())
+  name      String
+  countryId Int
+  country   Country  @relation(fields: [countryId], references: [id])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// Modelos principales
+model Candidate {
+  id            Int             @id @default(autoincrement())
+  firstName     String
+  lastName      String
+  email         String          @unique
+  phone         String?
+  address       String?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  educations    Education[]
+  workExperiences WorkExperience[]
+  documents     Document[]
+}
+
+model Education {
+  id            Int          @id @default(autoincrement())
+  candidateId   Int
+  candidate     Candidate    @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  institutionId Int?
+  institution   Institution? @relation(fields: [institutionId], references: [id])
+  degreeId      Int?
+  degree        Degree?      @relation(fields: [degreeId], references: [id])
+  fieldId       Int?
+  field         FieldOfStudy? @relation(fields: [fieldId], references: [id])
+  startDate     DateTime?
+  endDate       DateTime?
+  description   String?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+}
+
+model WorkExperience {
+  id            Int       @id @default(autoincrement())
+  candidateId   Int
+  candidate     Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  companyId     Int?
+  company       Company?  @relation(fields: [companyId], references: [id])
+  positionId    Int?
+  position      Position? @relation(fields: [positionId], references: [id])
+  startDate     DateTime?
+  endDate       DateTime?
+  description   String?
+  responsibilities String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model Document {
+  id          Int       @id @default(autoincrement())
+  candidateId Int
+  candidate   Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  fileName    String
+  filePath    String
+  fileType    String
+  fileSize    Int
+  uploadedAt  DateTime  @default(now())
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}

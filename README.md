@@ -179,13 +179,204 @@ Esto iniciará una base de datos PostgreSQL en un contenedor Docker. La bandera 
 Para acceder a la base de datos PostgreSQL, puedes usar cualquier cliente PostgreSQL con los siguientes detalles de conexión:
  - Host: localhost
  - Port: 5432
- - User: postgres
- - Password: password
- - Database: mydatabase
-
-Por favor, reemplaza User, Password y Database con el usuario, la contraseña y el nombre de la base de datos reales especificados en tu archivo .env.
+ - User: LTIdbUser
+ - Password: D1ymf8wyQEGthFR1E9xhCq
+ - Database: LTIdb
 
 Para detener el contenedor Docker, ejecuta el siguiente comando:
 ```
 docker-compose down
 ```
+
+## Base de Datos y Migraciones
+
+### Configuración de la Base de Datos
+
+El archivo `.env` en el directorio `backend` debe contener la siguiente configuración:
+```
+DATABASE_URL="postgresql://LTIdbUser:D1ymf8wyQEGthFR1E9xhCq@localhost:5432/LTIdb?schema=public"
+```
+
+### Ejecutar Migraciones
+
+Para crear las tablas en la base de datos, ejecuta las migraciones de Prisma:
+
+```sh
+cd backend
+npx prisma migrate dev
+```
+
+Esto creará todas las tablas necesarias:
+- **Tablas principales**: Candidate, Education, WorkExperience, Document
+- **Tablas mantenedoras**: Institution, Degree, FieldOfStudy, Company, Position, Country, City
+
+### Poblar Tablas Mantenedoras con Datos de Prueba
+
+Para poblar las tablas mantenedoras con datos de prueba (instituciones, grados académicos, empresas, posiciones, etc.), ejecuta el seed:
+
+```sh
+cd backend
+npx prisma db seed
+```
+
+Si el comando anterior no funciona debido a problemas con ts-node, puedes ejecutarlo directamente con Node después de compilar:
+
+```sh
+cd backend
+npx tsc prisma/seed.ts --outDir prisma --esModuleInterop --resolveJsonModule --skipLibCheck
+node prisma/seed.js
+```
+
+El seed incluye:
+- **Países**: México, Estados Unidos, España, Argentina, Colombia
+- **Ciudades**: Principales ciudades de cada país
+- **Instituciones**: 10 universidades e institutos reconocidos
+- **Grados Académicos**: 8 tipos de grados (Bachillerato, Licenciatura, Maestría, Doctorado, etc.)
+- **Campos de Estudio**: 15 campos (Ingeniería en Sistemas, Medicina, Derecho, etc.)
+- **Empresas**: 15 empresas tecnológicas y de consultoría
+- **Posiciones**: 20 posiciones comunes en tecnología y negocios
+
+## Funcionalidades del Sistema
+
+### Funcionalidad: Añadir Candidato al Sistema
+
+#### Descripción
+
+El sistema permite a los reclutadores añadir candidatos al sistema ATS (Applicant Tracking System) con toda su información personal, educación, experiencia laboral y documentos.
+
+#### Características Implementadas
+
+1. **Formulario Completo de Candidato**
+   - Información personal: nombre, apellido, email, teléfono, dirección
+   - Validación de campos requeridos y formatos
+   - Sanitización de inputs para prevenir XSS
+
+2. **Gestión de Educación**
+   - Múltiples entradas de educación
+   - Autocompletado para instituciones educativas (desde tabla mantenedora)
+   - Lista desplegable para grados académicos (desde tabla mantenedora)
+   - Autocompletado para campos de estudio (desde tabla mantenedora)
+   - Fechas de inicio y fin
+   - Descripción opcional
+
+3. **Gestión de Experiencia Laboral**
+   - Múltiples entradas de experiencia
+   - Autocompletado para empresas (desde tabla mantenedora)
+   - Autocompletado para posiciones (desde tabla mantenedora)
+   - Fechas de inicio y fin
+   - Descripción y responsabilidades
+
+4. **Carga de Documentos**
+   - Subida de CV en formato PDF, DOC o DOCX
+   - Validación de tipo y tamaño de archivo (máximo 10MB)
+   - Almacenamiento seguro en el servidor
+
+5. **Validaciones**
+   - Frontend: Validación en tiempo real con Yup
+   - Backend: Validación con express-validator
+   - Validación de email, teléfono, fechas
+   - Validación de archivos
+
+6. **Seguridad**
+   - Rate limiting para prevenir ataques
+   - Sanitización de inputs
+   - Validación de tipos MIME de archivos
+   - Nombres de archivos únicos y seguros
+   - Headers de seguridad con Helmet
+   - CORS restrictivo
+
+#### Endpoints de API
+
+#### Candidatos
+- `POST /api/candidates` - Crear nuevo candidato
+  - Body: FormData con campos del candidato, educations (JSON string), workExperiences (JSON string), y cv (archivo opcional)
+- `GET /api/candidates?page=1&pageSize=10` - Listar candidatos con paginación
+  - Query params:
+    - `page` (opcional, default: 1): Número de página
+    - `pageSize` (opcional, default: 10): Cantidad de candidatos por página
+  - Response: Objeto con `candidates` (array) y `pagination` (objeto con información de paginación)
+- `GET /api/candidates/documents/:documentId/download` - Descargar documento (CV) de un candidato
+  - Path params:
+    - `documentId`: ID del documento a descargar
+
+#### Lookup (Tablas Mantenedoras)
+- `GET /api/lookup/institutions?search=...` - Obtener instituciones (con búsqueda opcional)
+- `GET /api/lookup/degrees` - Obtener todos los grados académicos
+- `GET /api/lookup/fields-of-study` - Obtener todos los campos de estudio
+- `GET /api/lookup/companies?search=...` - Obtener empresas (con búsqueda opcional)
+- `GET /api/lookup/positions?search=...` - Obtener posiciones (con búsqueda opcional)
+- `GET /api/lookup/countries` - Obtener todos los países
+- `GET /api/lookup/cities?countryId=...` - Obtener ciudades por país
+
+### Uso
+
+#### Añadir Candidato
+
+1. Accede al dashboard en http://localhost:3000
+2. Haz clic en el botón "Añadir Candidato"
+3. Completa el formulario con la información del candidato
+4. Añade educación y experiencia laboral usando los botones "+ Añadir"
+5. Sube el CV del candidato (opcional)
+6. Haz clic en "Guardar Candidato"
+7. Verás un mensaje de confirmación y serás redirigido al dashboard
+
+#### Ver Lista de Candidatos
+
+1. Desde el dashboard, haz clic en el botón "Ver Candidatos"
+2. O accede directamente a http://localhost:3000/candidates
+3. La lista muestra 10 candidatos por página con paginación
+4. Cada candidato se muestra como una ficha desplegable (acordeón)
+5. Haz clic en una ficha para expandirla y ver todos los detalles:
+   - Información personal completa
+   - Educación (institución, grado, campo de estudio, fechas)
+   - Experiencia laboral (empresa, posición, fechas, responsabilidades)
+   - Documentos subidos con opción de descarga
+6. Solo una ficha puede estar abierta a la vez
+7. Usa los botones "Anterior" y "Siguiente" para navegar entre páginas
+8. Haz clic en el botón "📥 Descargar" en cualquier documento para descargarlo
+
+### Funcionalidad: Lista de Candidatos
+
+#### Descripción
+
+El sistema permite visualizar todos los candidatos registrados en un formato de fichas desplegables (acordeón) con paginación y funcionalidad de descarga de documentos.
+
+#### Características Implementadas
+
+1. **Vista de Acordeón**
+   - Fichas desplegables donde cada candidato se muestra con su nombre y correo en el encabezado
+   - Solo una ficha puede estar abierta a la vez para mejor organización
+   - Animación suave al expandir/contraer fichas
+
+2. **Paginación**
+   - Muestra 10 candidatos por página
+   - Controles de navegación (Anterior/Siguiente)
+   - Información de paginación (página actual, total de páginas, total de candidatos)
+   - Navegación automática al inicio de la página al cambiar de página
+
+3. **Información Completa**
+   - Al expandir una ficha, se muestra:
+     - Información personal (ID, teléfono, dirección, fecha de registro)
+     - Educación completa con relaciones a instituciones, grados y campos de estudio
+     - Experiencia laboral completa con relaciones a empresas y posiciones
+     - Documentos subidos con detalles (nombre, tamaño, tipo)
+
+4. **Descarga de Documentos**
+   - Botón de descarga para cada documento (CV) subido
+   - Descarga directa del archivo con su nombre original
+   - Indicador de estado durante la descarga
+   - Manejo de errores si el archivo no está disponible
+
+5. **Diseño Responsive**
+   - Adaptado para dispositivos móviles y tablets
+   - Layout flexible que se ajusta al tamaño de pantalla
+
+### Notas Técnicas
+
+- Los archivos CV se almacenan en `backend/uploads/cvs/`
+- Las tablas mantenedoras se pueden poblar ejecutando el seed
+- El sistema crea automáticamente nuevos registros en las tablas mantenedoras si el usuario ingresa valores que no existen
+- Todos los datos se validan tanto en frontend como en backend
+- La paginación se realiza en el backend para optimizar el rendimiento
+- Los archivos se descargan directamente desde el servidor con sus nombres originales
+- El sistema maneja correctamente caracteres especiales en nombres de archivos
